@@ -5,6 +5,19 @@ All notable changes to `mmoollllee/filament-model-link` will be documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.3] — 2026-12-01
+
+### Fixed
+
+- **`MultiSelectColumn` loads its options again on Filament 5.11 and later.**
+  Since 5.11 Filament's select ignores the option and label loaders it is
+  handed and asks the nearest schema component through
+  `$callSchemaComponentMethod()` instead; a table cell is none, so the call
+  reached the page and the dropdown opened empty. The cell's own Alpine scope
+  now answers those calls with the column's endpoints (`getOptionsForJs`,
+  `getSelectedOptionLabelsForJs`, `getOptionsSearchResultsForJs`), as async
+  actions like Filament's own. The loaders stay for older Filament versions.
+
 ## [0.5.2] — 2026-10-26
 
 ### Fixed

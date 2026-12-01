@@ -68,6 +68,32 @@ it('renders the Alpine multi-select with pills that stay links', function (): vo
         ->toContain('x-on:keydown="if (');
 });
 
+it('answers the select\'s schema-component calls with the column\'s own endpoints', function (): void {
+    // Filament's select (since 5.11) loads through the nearest `$callSchemaComponentMethod()`,
+    // which inside a table cell would otherwise be the page's.
+    $html = Livewire::test(ArticlesTable::class)->html();
+
+    expect($html)
+        ->toContain('$callSchemaComponentMethod(method, argumentsObject = {}, options = {})')
+        ->toContain("getOptionLabelsForJs: 'getSelectedOptionLabelsForJs'")
+        ->toContain("getOptionsForJs: 'getOptionsForJs'")
+        ->toContain("getSearchResultsForJs: 'getOptionsSearchResultsForJs'")
+        ->toContain("'callTableColumnMethod',")
+        ->toMatch('/\[(\'|"|&quot;)tags\1, (\'|"|&quot;)'.$this->article->id.'\2, columnMethod, argumentsObject\]/');
+});
+
+it('knows every call Filament\'s select makes through $callSchemaComponentMethod()', function (): void {
+    // Should Filament rename or add one, the cell would answer null and the dropdown stay empty.
+    $select = (string) file_get_contents(dirname(__DIR__, 2).'/vendor/filament/forms/resources/js/components/select.js');
+    preg_match_all('/\$callSchemaComponentMethod\(\s*\'(\w+)\'/', $select, $calls);
+
+    // A multiple select never asks for a single label.
+    $answered = ['getOptionLabel', 'getOptionLabelsForJs', 'getOptionsForJs', 'getSearchResultsForJs'];
+
+    expect($calls[1])->not->toBeEmpty()
+        ->and(array_values(array_diff($calls[1], $answered)))->toBe([]);
+});
+
 it('shows its input frame only on hover unless told otherwise', function (): void {
     expect(Livewire::test(ArticlesTable::class)->html())->toContain('fi-pill-inline-edit');
 
@@ -186,14 +212,15 @@ it('does not let the submitted state vouch for itself', function (): void {
     expect(articleTags($this->article))->toBe([$this->alpha->id]);
 });
 
-it('answers null for a refused write', function (): void {
+it('refuses a write to a disabled column', function (): void {
     ArticlesTable::$columns = fn (): array => [
         MultiSelectColumn::make('tags')->pillOptions(fn () => Tag::all())->disabled(),
     ];
 
+    // Filament answers null before 5.10 and its "unavailable" error since; the cell shows either.
     Livewire::test(ArticlesTable::class)
         ->call('updateTableColumnState', 'tags', (string) $this->article->id, [(string) $this->beta->id])
-        ->assertReturned(null);
+        ->assertReturned(fn (mixed $response): bool => $response === null || (is_array($response) && filled($response['error'] ?? null)));
 
     expect(articleTags($this->article))->toBe([$this->alpha->id]);
 });

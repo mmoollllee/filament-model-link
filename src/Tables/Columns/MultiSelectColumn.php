@@ -396,7 +396,33 @@ class MultiSelectColumn extends SelectColumn
                 // select emits its state on init too) and is re-read from the
                 // hidden input below after every Livewire message, so an edit
                 // made elsewhere is adopted instead of overwritten.
+                //
+                // `$callSchemaComponentMethod()`: since Filament 5.11 the select
+                // ignores the loaders it is handed below and asks the nearest
+                // schema component for options and labels instead. A table cell
+                // is none, so the call would reach the page's; this scope is
+                // nearer and answers with the column's own endpoints, as an
+                // async action like Filament's own, so a dropdown opened during
+                // a save does not wait for it.
                 'x-data' => '{
+                    $callSchemaComponentMethod(method, argumentsObject = {}, options = {}) {
+                        const columnMethod = {
+                            getOptionLabelsForJs: \'getSelectedOptionLabelsForJs\',
+                            getOptionsForJs: \'getOptionsForJs\',
+                            getSearchResultsForJs: \'getOptionsSearchResultsForJs\',
+                        }[method]
+
+                        if (columnMethod === undefined) {
+                            return Promise.resolve(null)
+                        }
+
+                        return Livewire.fireAction(
+                            $wire.__instance,
+                            \'callTableColumnMethod\',
+                            ['.Js::from($name).', '.Js::from($recordKey).', columnMethod, argumentsObject],
+                            options,
+                        )
+                    },
                     child: null,
                     error: undefined,
                     isLoading: false,
